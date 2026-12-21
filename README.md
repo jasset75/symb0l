@@ -11,6 +11,7 @@ This repository is a monorepo containing the `Symb0l` financial instrument datab
 
 ## Documentation
 
+- **[API deprecation and sunset](apps/api/README.md#deprecation-and-sunset)** — How to read the RFC 9745 and RFC 8594 headers and migrate to the successor version.
 - **[Contribution Guidelines](AGENTS.md)**: Context and operating rules for human and AI contributors.
 - **[Contributing Guide](CONTRIBUTING.md)**: Branch/worktree workflow and contributor checklist.
 

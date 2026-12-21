@@ -20,39 +20,26 @@ export {
 
 export type { ApiVersionConfigType, DeprecatedVersionInfo };
 
-/**
- * Validated API Version Configuration
- *
- * This is the single source of truth for API versioning.
- * It combines the data from `api-version.data.ts` with validation logic.
- */
-export const API_VERSION_CONFIG =
-  API_VERSION_DATA as unknown as ApiVersionConfigType;
-
-/**
- * Validate configuration at module load time
- */
-const validationResult = Value.Check(
-  ApiVersionConfigSchema,
-  API_VERSION_CONFIG,
-);
-
-if (!validationResult) {
-  const errors = [...Value.Errors(ApiVersionConfigSchema, API_VERSION_CONFIG)];
-  const errorMessages = errors
-    .map((err) => `${err.path}: ${err.message}`)
-    .join("\n");
-  throw new Error(`API version configuration is invalid:\n${errorMessages}`);
+export function validateApiVersionConfig(
+  config: unknown,
+): ApiVersionConfigType {
+  if (!Value.Check(ApiVersionConfigSchema, config)) {
+    const errors = [...Value.Errors(ApiVersionConfigSchema, config)];
+    const errorMessages = errors
+      .map((err) => `${err.path}: ${err.message}`)
+      .join("\n");
+    throw new Error(`API version configuration is invalid:\n${errorMessages}`);
+  }
+  validateConfigRules(config);
+  return config;
 }
 
 /**
  * Additional runtime validation rules that TypeBox can't express
  */
-function validateConfigRules(): void {
-  const config = API_VERSION_CONFIG;
-
+function validateConfigRules(config: ApiVersionConfigType): void {
   // Validate stable is not sunsetted
-  if ((config.sunsetted as readonly string[]).includes(config.stable)) {
+  if (config.sunsetted.includes(config.stable)) {
     throw new Error(
       `Stable version ${config.stable} cannot be in sunsetted list`,
     );
@@ -63,6 +50,16 @@ function validateConfigRules(): void {
     throw new Error(
       `Stable version ${config.stable} cannot be in deprecated list`,
     );
+  }
+
+  // RFC 9745 §4 permits simultaneous deprecation and sunset.
+  for (const [version, info] of Object.entries(config.deprecated)) {
+    if (
+      info.sunset &&
+      Date.parse(info.sunset) < Date.parse(info.deprecatedAt)
+    ) {
+      throw new Error(`Version ${version} sunset cannot precede deprecatedAt`);
+    }
   }
 
   // Validate no version is both sunsetted and supported
@@ -101,8 +98,7 @@ function validateConfigRules(): void {
   }
 }
 
-// Run additional validation
-validateConfigRules();
+export const API_VERSION_CONFIG = validateApiVersionConfig(API_VERSION_DATA);
 
 /**
  * Export schemas for testing purposes

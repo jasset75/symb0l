@@ -1,24 +1,11 @@
 import { gt, minor, major, valid } from "semver";
-import { API_VERSION_CONFIG } from "./api-version.config.js";
+import {
+  API_VERSION_CONFIG,
+  type ApiVersionConfigType,
+} from "./api-version.config.js";
 
-/**
- * Deprecation information for a version
- */
-export interface DeprecatedVersionInfo {
-  sunset: string; // ISO date string
-}
-
-/**
- * API version configuration
- * Re-export type from api-version.config for backward compatibility
- */
-export interface ApiVersionConfig {
-  stable: string;
-  aliases: Record<string, string>;
-  supported: string[];
-  deprecated: Record<string, DeprecatedVersionInfo>;
-  sunsetted: readonly string[];
-}
+export type { DeprecatedVersionInfo } from "./api-version.config.js";
+export type ApiVersionConfig = ApiVersionConfigType;
 
 /**
  * Version status enum
@@ -48,7 +35,7 @@ export interface VersionConfig {
  * This is the single source of truth for API versioning.
  */
 export function createVersionConfig(): VersionConfig {
-  const apiVersions = API_VERSION_CONFIG as ApiVersionConfig;
+  const apiVersions = API_VERSION_CONFIG;
 
   const allVersions = [
     ...apiVersions.supported,

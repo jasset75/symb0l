@@ -217,7 +217,25 @@ server.get(
 );
 ```
 
+### Deprecation and retirement dates
+
+In [the version configuration](./src/config/api-version.data.ts), keep an
+active deprecated version in `supported` and set `deprecatedAt` under its
+`deprecated` entry. Omit `sunset` until a retirement date is known. Both
+values use UTC with whole seconds (`YYYY-MM-DDTHH:mm:ssZ`). Startup validation
+rejects invalid dates and a sunset earlier than deprecation.
+
+The [version headers plugin](./src/plugins/version-headers.plugin.ts) sends
+the [RFC 9745 and RFC 8594 headers](./README.md#deprecation-and-sunset).
+The [response tests](./src/plugins/version-headers.test.ts) exercise both
+the exact route and the minor alias. The [configuration tests](./src/config/versions.config.validation.test.ts)
+cover the date boundaries.
+
 ### Sunsetted Version Policy
+
+Retirement is explicit. After reviewing migration and support commitments,
+remove the version from `supported` and `deprecated` and add it to `sunsetted`.
+The server never retires a version just because the announced date has passed.
 
 Sunsetted versions are intentionally kept as registered routes so requests can return a **410 Gone** response instead of a generic **404 Not Found**.
 

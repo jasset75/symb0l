@@ -1,12 +1,19 @@
 import { Type, Static } from "@sinclair/typebox";
 import { FormatRegistry } from "@sinclair/typebox/type";
 
-/**
- * Register date-time string format validation
- * This is needed for the sunset date validation
- */
 FormatRegistry.Set("date-time", (value) => {
   return !isNaN(Date.parse(value));
+});
+
+// Both headers have second precision. Round-trip UTC to reject dates
+// that JavaScript would normalize, such as February 30.
+FormatRegistry.Set("version-instant", (value) => {
+  const date = new Date(value);
+  return (
+    value.length === 20 &&
+    Number.isFinite(date.getTime()) &&
+    date.toISOString().replace(".000Z", "Z") === value
+  );
 });
 
 /**
@@ -14,13 +21,20 @@ FormatRegistry.Set("date-time", (value) => {
  */
 export const DeprecatedVersionInfoSchema = Type.Object(
   {
-    sunset: Type.String({
-      format: "date-time",
-      description: "ISO 8601 date-time when this version will be removed",
+    deprecatedAt: Type.String({
+      format: "version-instant",
+      description: "Effective deprecation date in UTC (YYYY-MM-DDTHH:mm:ssZ)",
     }),
+    sunset: Type.Optional(
+      Type.String({
+        format: "version-instant",
+        description: "Planned retirement date in UTC (YYYY-MM-DDTHH:mm:ssZ)",
+      }),
+    ),
   },
   {
     $id: "DeprecatedVersionInfo",
+    additionalProperties: false,
     description: "Deprecation information for a specific API version",
   },
 );
@@ -43,7 +57,7 @@ export const ApiVersionConfigSchema = Type.Object(
       }),
     ),
     deprecated: Type.Record(Type.String(), DeprecatedVersionInfoSchema, {
-      description: "Deprecated versions with sunset dates",
+      description: "Deprecated versions and their optional sunset dates",
     }),
     sunsetted: Type.Readonly(
       Type.Array(Type.String(), {

@@ -24,23 +24,39 @@ The API follows **Semantic Versioning** and supports multiple versions simultane
 
 ### Response Headers
 
-Every API response includes versioning information:
+Responses from active versions include two version headers.
 
 - `X-Resolved-Version`: The exact version serving the request (e.g., `0.2.0`).
 - `X-API-Stable-Version`: The current stable version of the API.
 
-### Deprecation & Sunsetting
+### Deprecation and sunset
 
-We use standard HTTP headers to communicate lifecycle changes:
+The API's `Deprecation` and `Sunset` headers conform to
+[RFC 9745](https://www.rfc-editor.org/rfc/rfc9745.html#section-2.1) and
+[RFC 8594](https://www.rfc-editor.org/rfc/rfc8594.html#section-3), respectively.
+A deprecated version continues to serve requests. For example, both
+`GET /v0.1.0/health` and its alias `GET /v0.1/health` return these headers.
 
-- **Deprecated Versions**:
-  - `Deprecation`: Date when the version was deprecated (RFC 7231).
-  - `Sunset`: Date when the version will be removed (RFC 8594).
-  - `Link`: Points to the successor version with `rel="successor-version"`.
+```http
+HTTP/1.1 200 OK
+Deprecation: @1770508800
+Sunset: Mon, 08 Feb 2027 00:00:00 GMT
+Link: </v0.2.0/health>; rel="successor-version"
+```
 
-- **Sunsetted Versions**:
-  - Requests to a sunsetted version return **410 Gone**.
-  - The body includes a message indicating the version is no longer available and points to the stable version.
+- `Deprecation` gives the effective deprecation date as `@` followed by Unix
+  seconds. Here it means 8 February 2026 at 00:00 UTC. Clients that previously
+  parsed this header as an HTTP date should use a Structured Field Date parser.
+- `Sunset` gives the planned retirement time as an HTTP date. It is omitted
+  until a date is announced. It may equal or follow the deprecation date
+  ([RFC 9745, section 4](https://www.rfc-editor.org/rfc/rfc9745.html#section-4)).
+- `Link` identifies the successor. To migrate from `/v0.1.0/health`, request
+  `/v0.2.0/health` and read the stable version from `versions.stable` instead
+  of the top-level `stableVersion`.
+
+The announced date does not switch off the route. Once a version is
+[explicitly retired](./ARCHITECTURE.md#sunsetted-version-policy), requests
+return **410 Gone** with the stable version and upgrade guidance.
 
 ## Health Check
 

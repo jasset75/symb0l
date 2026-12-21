@@ -15,7 +15,7 @@ import {
  * - X-Resolved-Version: The actual version serving the request
  * - X-API-Stable-Version: The current stable version
  * - Deprecation: Date when version was deprecated (if applicable)
- * - Sunset: Date when version will be removed (if applicable)
+ * - Sunset: Planned retirement date (if announced)
  * - Link: Successor version URL (if deprecated)
  */
 const versionHeadersPlugin: FastifyPluginAsync = async (fastify) => {
@@ -48,10 +48,12 @@ const versionHeadersPlugin: FastifyPluginAsync = async (fastify) => {
     if (versionStatus === VersionStatus.DEPRECATED) {
       const deprecationInfo = config.apiVersions.deprecated[resolvedVersion];
       if (deprecationInfo) {
-        // Format sunset date as HTTP date (RFC 7231)
-        const sunsetDate = new Date(deprecationInfo.sunset);
-        reply.header("Deprecation", sunsetDate.toUTCString());
-        reply.header("Sunset", sunsetDate.toUTCString());
+        // RFC 9745 uses a Structured Field Date, RFC 8594 an HTTP date.
+        const { deprecatedAt, sunset } = deprecationInfo;
+        reply.header("Deprecation", `@${Date.parse(deprecatedAt) / 1000}`);
+        if (sunset) {
+          reply.header("Sunset", new Date(sunset).toUTCString());
+        }
 
         // Add Link header pointing to stable version
         const basePath = request.url.replace(/^\/v?[\d.]+/, "");

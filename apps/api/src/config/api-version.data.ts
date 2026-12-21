@@ -9,7 +9,7 @@ import { ApiVersionConfigType } from "./api-version.schema.js";
  * - stable: Current default version
  * - aliases: Shortcuts like 'v0' mapping to specific versions
  * - supported: Versions that are active and working
- * - deprecated: Versions that will be removed soon (with sunset dates)
+ * - deprecated: Deprecation dates and optional planned retirement dates
  * - sunsetted: Versions that have been removed
  */
 export const API_VERSION_DATA = {
@@ -20,6 +20,7 @@ export const API_VERSION_DATA = {
   supported: ["0.1.0", "0.2.0"],
   deprecated: {
     "0.1.0": {
+      deprecatedAt: "2026-02-08T00:00:00Z",
       sunset: "2027-02-08T00:00:00Z",
     },
   },
