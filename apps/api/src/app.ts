@@ -28,6 +28,7 @@ export async function buildApp() {
   // (e.g. swagger depends on version-resolver, routes depend on DI, etc.)
   await fastify.register(autoload, {
     dir: join(__dirname, "plugins"),
+    ignorePattern: /\.test\.[jt]s$/,
   });
 
   return fastify;

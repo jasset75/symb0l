@@ -4,7 +4,7 @@ import { Value } from "@sinclair/typebox/value";
 import {
   API_VERSION_CONFIG,
   ApiVersionConfigSchema,
-  schemas,
+  validateApiVersionConfig,
 } from "./api-version.config.js";
 
 describe("API Version Configuration Validation", () => {
@@ -30,26 +30,58 @@ describe("API Version Configuration Validation", () => {
         "Should reject invalid semantic version",
       );
     });
+  });
 
-    it("should validate deprecated version info structure", () => {
-      const validInfo = { sunset: "2025-01-01T00:00:00Z" };
-      assert.ok(
-        Value.Check(schemas.DeprecatedVersionInfoSchema, validInfo),
-        "Should accept valid sunset date",
+  describe("deprecation dates at startup", () => {
+    const deprecatedAt = "2024-02-29T12:00:00Z";
+
+    it("requires a deprecation date even when a sunset is set", () => {
+      assert.throws(
+        () => validateDates({ sunset: deprecatedAt }),
+        /deprecatedAt/,
       );
+    });
 
-      const invalidInfo = { sunset: "not-a-date" };
-      assert.strictEqual(
-        Value.Check(schemas.DeprecatedVersionInfoSchema, invalidInfo),
-        false,
-        "Should reject invalid date format",
+    for (const invalid of [
+      "not-a-date",
+      "2024-02-30T12:00:00Z",
+      "2024-02-29",
+      "2024-02-29T12:00:00.500Z",
+    ]) {
+      it(`rejects ${invalid} in either date`, () => {
+        assert.throws(
+          () => validateDates({ deprecatedAt: invalid }),
+          /deprecatedAt/,
+        );
+        assert.throws(
+          () => validateDates({ deprecatedAt, sunset: invalid }),
+          /sunset/,
+        );
+      });
+    }
+
+    it("allows deprecation before a sunset is announced", () => {
+      assert.doesNotThrow(() => validateDates({ deprecatedAt }));
+    });
+
+    it("allows identical dates under RFC 9745 section 4", () => {
+      assert.doesNotThrow(() =>
+        validateDates({ deprecatedAt, sunset: deprecatedAt }),
+      );
+    });
+
+    it("rejects a sunset one second before deprecation", () => {
+      assert.throws(
+        () => validateDates({ deprecatedAt, sunset: "2024-02-29T11:59:59Z" }),
+        /0\.1\.0 sunset cannot precede deprecatedAt/,
       );
     });
   });
-
-  // Note: The logic validation rules (e.g. "stable cannot be sunsetted")
-  // are implemented as runtime checks in api-version.config.ts and run on module load.
-  // Testing them would require isolation/mocking of the module loading process,
-  // which is complex. Since we have type safety and schema validation,
-  // we rely on the schema tests above and the runtime checks.
 });
+
+function validateDates(info: unknown) {
+  return validateApiVersionConfig({
+    ...API_VERSION_CONFIG,
+    deprecated: { "0.1.0": info },
+  });
+}
