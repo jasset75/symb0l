@@ -16,18 +16,18 @@ interface VersionedRouteOptions extends FastifyPluginOptions {
 
   /**
    * Route registration function
-   * Should accept (fastify, opts) where opts may include hideFromSwagger
+   * Receives the full version even when the URL uses an alias.
    */
   routePlugin: (
     fastify: FastifyInstance,
-    opts: FastifyPluginOptions & { hideFromSwagger?: boolean },
+    opts: FastifyPluginOptions & { version: string; hideFromSwagger: boolean },
   ) => Promise<void>;
 
   /**
    * Optional version-specific options to pass to the route plugin
-   * Key is the version string (e.g., "0.1.0"), value is the options
+   * Keyed by the resolved version (e.g., "0.1.0").
    */
-  versionOptions?: Record<string, any>;
+  versionOptions?: Record<string, FastifyPluginOptions>;
 }
 
 /**
@@ -49,11 +49,9 @@ export async function registerVersionedRoutes(
   for (const versionPrefix of versionPrefixes) {
     const isCanonical = versionPrefix === canonicalPrefix;
 
-    // Resolve what full version this prefix maps to
-    const versionString = resolveVersion(versionPrefix, fastify.versionConfig);
+    const version = resolveVersion(versionPrefix, fastify.versionConfig);
 
-    // Check minVersion constraint
-    if (minVersion && !gte(versionString, minVersion)) {
+    if (minVersion && !gte(version, minVersion)) {
       continue;
     }
 
@@ -62,17 +60,11 @@ export async function registerVersionedRoutes(
       ? `/${versionPrefix}${basePath}`
       : basePath;
 
-    const version = versionPrefix ? versionPrefix.substring(1) : "";
-
-    // Get version-specific options if provided
-    const versionSpecificOpts = version ? (versionOptions[version] ?? {}) : {};
-
-    // Register route
     await fastify.register(routePlugin, {
+      ...versionOptions[version],
       prefix: fullPrefix,
       hideFromSwagger: !isCanonical,
       version,
-      ...versionSpecificOpts,
     });
 
     fastify.log.info(
